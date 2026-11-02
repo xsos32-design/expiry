@@ -544,7 +544,7 @@ function rowHTML(l){
   const cnt=counting?`<div class="cnt"><input type="number" inputmode="numeric" min="0" data-c="${l.id}" value="${draft[l.id]??l.qty}" class="${draft[l.id]!=null&&draft[l.id]!=l.qty?"chg":""}" aria-label="實點數量"><span>帳上 ${l.qty}</span></div>`:"";
   const flag=pdt&&sel>=pdt?pull:(apt||pull);
   const qa=counting?"":`<div class="qa"><button class="qs" data-qs="${l.id}" aria-label="賣出一個，數量減一">−1</button>${ap?`<button class="qap${ap.late?" late":""}" data-qap="${l.id}">條碼✓</button>`:""}${duePull(l)?`<button class="qp" data-qp="${l.id}">下架</button>`:""}</div>`;
-  return `<div class="row">${im?`<button class="th zb" data-z="${l.id}" aria-label="放大看${esc(l.name)}"><img src="${im}" alt="" loading="lazy"></button>`:`<div class="th">無圖</div>`}<div style="min-width:0"><button class="nm" data-o="${l.id}">${esc(l.name)}</button><div class="meta"><span class="ex">${fx(l)}</span><span>× <span class="q">${l.qty}</span></span></div><div class="chips">${stTag(l)}<span class="dl u${b}">${dtxt}</span>${l.disc?`<span class="dc">⬇${l.disc}</span>`:""}${flag}</div>${cnt}${qa}</div></div>`;
+  return `<div class="row">${im?`<button class="th zb" data-z="${l.id}" aria-label="放大看${esc(l.name)}"><img src="${im}" alt="" loading="lazy"></button>`:`<div class="th">無圖</div>`}<div style="min-width:0"><button class="nm" data-o="${l.id}">${esc(l.name)}</button><div class="meta"><span class="ex">${fx(l)}</span><span>× <span class="q">${l.qty}</span></span></div><div class="chips">${stTag(l)}<span class="dl u${b}">${dtxt}</span>${l.disc?`<span class="dc">⬇${l.disc}</span>`:""}${l.note?`<span class="dc">📝${esc(l.note)}</span>`:""}${flag}</div>${cnt}${qa}</div></div>`;
 }
 function colHTML(list){
   if(!list.length)return `<div class="empty">${q?"找不到符合的品項":mode==="near"?"這段期間沒有要到期的":"還沒有登錄"}</div>`;
@@ -650,7 +650,7 @@ function addSheet(pre){
   <div class="f"><label>品名</label><input id="aname" autocomplete="off" placeholder="打品名、品牌或品號"><div class="pick" id="pick"></div><div id="chosen"></div><div class="rec" id="arec"></div></div>
   <div class="f" id="phf" style="display:none"><label>照片（選填，拍一次之後同品名都會用）</label><input id="aph" type="file" accept="image/*" style="padding-top:9px"></div>
   <div class="f2"><div class="f"><label id="aexpl">有效日期</label><div class="ein"><input id="aexpt" inputmode="numeric" autocomplete="off" enterkeyhint="next"><button type="button" class="cal1" id="aexpb" aria-label="用日曆選">📅</button><input id="aexp" type="date" class="hid" tabindex="-1"><input id="aexpm" type="month" class="hid" tabindex="-1"></div><small class="ev" id="aexpv"></small></div><div class="f"><label>數量</label><input id="aqty" type="number" inputmode="numeric" min="1" value="1"></div></div>
-  <div class="more"><button type="button" class="msum" onclick="this.parentNode.classList.toggle('open')">選填：售價、屆期折扣</button><div class="mbody"><div class="f2"><div class="f"><label>售價</label><input id="aprice" type="number" inputmode="numeric" min="0" placeholder="例：380" value="${pre&&pre.price||""}"></div><div class="f"><label>屆期折扣</label><select id="adisc">${discOpts(pre&&pre.disc)}</select></div></div></div></div>
+  <div class="more"><button type="button" class="msum" onclick="this.parentNode.classList.toggle('open')">選填：售價、屆期折扣、備註</button><div class="mbody"><div class="f2"><div class="f"><label>售價</label><input id="aprice" type="number" inputmode="numeric" min="0" placeholder="例：380" value="${pre&&pre.price||""}"></div><div class="f"><label>屆期折扣</label><select id="adisc">${discOpts(pre&&pre.disc)}</select></div></div><div class="f"><label>備註（會附在回報訊息）</label><input id="anote" autocomplete="off" maxlength="40" placeholder="例：手動5折，附memo"></div></div></div>
   <p class="byl">操作人：<b class="bylv">${esc(lastBy)||"未選"}</b><small>右上角可換人</small></p>
   <div class="hint" id="ahint"></div>
   <div class="go2"><button class="go" id="asave">存入，登下一批</button><button class="ghost" id="adone">存入並關閉</button></div>
@@ -686,17 +686,17 @@ function addSheet(pre){
   if(pre){$("#aname").value=pre.name||""}
   setCat(cat);showPicked();
   const renderSess=()=>{$("#asess").innerHTML=sess.length?`<div class="tier">這次已登 ${sess.length} 批</div>`+sess.map(x=>`<div class="it"><span>${x.store} ${x.cat==="07"?"🍫":"🚬"} ${esc(x.name)}</span><small>${fx(x)} × ${x.qty}</small></div>`).join(""):""};
-  const reset=()=>{picked=null;newImg="";$("#aname").value="";$("#aqty").value=1;$("#aprice").value="";$("#aph").value="";showPicked();$("#aname").focus()};
+  const reset=()=>{picked=null;newImg="";$("#aname").value="";$("#anote").value="";$("#aqty").value=1;$("#aprice").value="";$("#aph").value="";showPicked();$("#aname").focus()};
   const save=async keep=>{
-    const store=segVal("ast"),name=$("#aname").value.trim(),exp=expVal(),qty=parseInt($("#aqty").value,10),by=lastBy,price=parseInt($("#aprice").value,10)||"",disc=$("#adisc").value;
+    const store=segVal("ast"),name=$("#aname").value.trim(),exp=expVal(),qty=parseInt($("#aqty").value,10),by=lastBy,price=parseInt($("#aprice").value,10)||"",disc=$("#adisc").value,note=$("#anote").value.trim();
     if(!keep&&!name&&sess.length)return closePanel();
     if(!store)return toast("請選店別");if(!name)return toast("請填品名");if(!exp)return toast(cat==="07"?"請選有效日期":"請選有效年月");if(!(qty>0))return toast("數量要大於 0");if(!by)return needWho();
     const nm=picked?picked.n:name,dup=lots.find(x=>live(x)&&x.store===store&&x.cat===cat&&x.name===nm&&x.exp===exp),sb=keep?$("#asave"):$("#adone");
     if(dup&&!sb.dataset.mg){clrMg();sb.dataset.mg=1;sb.dataset.lab=sb.textContent;sb.textContent=`合併成 ${dup.qty+qty} 個`;toast(`${store} 已有同品項同效期 ${dup.qty} 個，再按一次會合併`);return}
     clrMg();
     remember(by);lastStore=store;localStorage.setItem("sa_exp_store",store);
-    if(dup){try{const m={...dup,qty:dup.qty+qty,price:price||dup.price||"",disc:disc||dup.disc||""};await putLot(m);if(newImg)await putPhoto(pkey(m),newImg);await putLog({id:uid(),t:"登錄（合併）",lot:dup.id,cat,name:dup.name,exp,from:dup.qty,to:m.qty,by,at:Date.now()});if(keep){sess.unshift({...m,qty});renderSess();reset();recent();toast(`已合併：${dup.name} 共 ${m.qty} 個`)}else{closePanel();toast(`已合併：${dup.name} 共 ${m.qty} 個`)}}catch(err){toast("沒存成功："+(err.code||err.message))}return}
-    const l={id:uid(),store,cat,name:picked?picked.n:name,code:picked?picked.code:"",no:picked?picked.no:"",brand:picked?picked.b:"",exp,mo:cat==="08"?1:0,qty,price,disc,by,at:Date.now()};
+    if(dup){try{const m={...dup,qty:dup.qty+qty,price:price||dup.price||"",disc:disc||dup.disc||"",note:note||dup.note||""};await putLot(m);if(newImg)await putPhoto(pkey(m),newImg);await putLog({id:uid(),t:"登錄（合併）",lot:dup.id,cat,name:dup.name,exp,from:dup.qty,to:m.qty,by,at:Date.now()});if(keep){sess.unshift({...m,qty});renderSess();reset();recent();toast(`已合併：${dup.name} 共 ${m.qty} 個`)}else{closePanel();toast(`已合併：${dup.name} 共 ${m.qty} 個`)}}catch(err){toast("沒存成功："+(err.code||err.message))}return}
+    const l={id:uid(),store,cat,name:picked?picked.n:name,code:picked?picked.code:"",no:picked?picked.no:"",brand:picked?picked.b:"",exp,mo:cat==="08"?1:0,qty,price,disc,note,by,at:Date.now()};
     try{await putLot(l);if(newImg)await putPhoto(pkey(l),newImg);await putLog({id:uid(),t:"登錄",lot:l.id,cat,name:l.name,exp,from:0,to:qty,by,at:Date.now()});if(keep){sess.unshift(l);renderSess();reset();recent();toast("已存入："+l.name+"，接著登下一批")}else{closePanel();toast("已存入："+l.name)}}catch(err){toast("沒存成功："+(err.code||err.message))}
   };
   function clrMg(){["#asave","#adone"].forEach(s=>{const b=$(s);if(b&&b.dataset.mg){delete b.dataset.mg;b.textContent=b.dataset.lab}})}
@@ -723,6 +723,7 @@ function openLot(id){
   <div class="f"><label>有效${l.cat==="08"?"年月":"日期"}（打錯可直接改）</label><input id="ee" inputmode="numeric" autocomplete="off" value="${fx(l)}"><small class="ev" id="eev"></small></div>
   <div class="f2"><div class="f"><label>數量</label><input id="eq" type="number" inputmode="numeric" min="0" value="${l.qty}"></div><div class="f"><label>售價</label><input id="ep" type="number" inputmode="numeric" min="0" value="${l.price||""}"></div></div>
   <div class="f2"><div class="f"><label>屆期折扣</label><select id="ed">${discOpts(l.disc)}</select></div><div class="f"><label>操作人</label><div class="bylbox bylv">${esc(lastBy)||"未選"}</div></div></div>
+  <div class="f"><label>備註（會附在回報訊息）</label><input id="enote" autocomplete="off" maxlength="40" value="${esc(l.note||"")}" placeholder="例：手動5折，附memo"></div>
   <button class="go" id="esave">存修改</button>
   ${live(l)?`<button class="ghost" id="epull" style="border-color:var(--gold);color:var(--gold)">確認下架這批</button>`:""}
   <button class="ghost" id="eagain">同品項再登一批</button>
@@ -732,9 +733,9 @@ function openLot(id){
   $("#ee").oninput=()=>{const e=parseExp($("#ee").value,l.cat),o=$("#eev");o.textContent=e?(e===l.exp?"":"→ 改成 "+fx({...l,exp:e})+"（條碼申請紀錄會重算）"):"看不懂這個效期";o.className="ev "+(e?"ok":"bad")};
   const bi=$("#bigimg");if(bi)bi.onclick=()=>zoom(im,l.name,fx(l)+"　× "+l.qty);
   $("#eph").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await putPhoto(pkey(l),await shrink(f));toast("照片已更新");closeSheet()}catch(err){toast("照片沒存成功")}};
-  $("#esave").onclick=async()=>{const q2=parseInt($("#eq").value,10),by=lastBy,price=parseInt($("#ep").value,10)||"",disc=$("#ed").value,store=segVal("est"),ex=parseExp($("#ee").value,l.cat),nm=$("#en")?$("#en").value.trim():l.name;if(!nm)return toast("品名不能空白");if(!ex)return toast("效期看不懂");if(!(q2>=0))return toast("數量不對");if(!by)return needWho();remember(by);
-    if(q2===l.qty&&price===(l.price||"")&&disc===(l.disc||"")&&store===(l.store||"")&&ex===l.exp&&nm===l.name)return closeSheet();
-    const nl={...l,qty:q2,price,disc,store,exp:ex,name:nm};if(nm!==l.name){const oi=photos[pkey(l)];if(oi&&!photos[pkey(nl)])try{await putPhoto(pkey(nl),oi)}catch(e){}}if(ex!==l.exp)delete nl.apply;await putLot(nl);const ch=[];if(nm!==l.name)ch.push("品名→"+nm);if(ex!==l.exp)ch.push("效期 "+fx(l)+"→"+fx(nl));if(q2!==l.qty)ch.push("數量");if(price!==(l.price||""))ch.push("售價 "+(price||"—"));if(disc!==(l.disc||""))ch.push("折扣 "+(disc||"無"));if(store!==(l.store||""))ch.push("店別 "+store);
+  $("#esave").onclick=async()=>{const q2=parseInt($("#eq").value,10),by=lastBy,price=parseInt($("#ep").value,10)||"",disc=$("#ed").value,store=segVal("est"),ex=parseExp($("#ee").value,l.cat),nm=$("#en")?$("#en").value.trim():l.name,note=$("#enote").value.trim();if(!nm)return toast("品名不能空白");if(!ex)return toast("效期看不懂");if(!(q2>=0))return toast("數量不對");if(!by)return needWho();remember(by);
+    if(q2===l.qty&&price===(l.price||"")&&disc===(l.disc||"")&&store===(l.store||"")&&ex===l.exp&&nm===l.name&&note===(l.note||""))return closeSheet();
+    const nl={...l,qty:q2,price,disc,store,exp:ex,name:nm,note};if(nm!==l.name){const oi=photos[pkey(l)];if(oi&&!photos[pkey(nl)])try{await putPhoto(pkey(nl),oi)}catch(e){}}if(ex!==l.exp)delete nl.apply;await putLot(nl);const ch=[];if(note!==(l.note||""))ch.push("備註 "+(note||"清除"));if(nm!==l.name)ch.push("品名→"+nm);if(ex!==l.exp)ch.push("效期 "+fx(l)+"→"+fx(nl));if(q2!==l.qty)ch.push("數量");if(price!==(l.price||""))ch.push("售價 "+(price||"—"));if(disc!==(l.disc||""))ch.push("折扣 "+(disc||"無"));if(store!==(l.store||""))ch.push("店別 "+store);
     await putLog({id:uid(),t:"修改",lot:l.id,cat:l.cat,name:l.name+"（"+ch.join("、")+"）",exp:l.exp,from:l.qty,to:q2,by,at:Date.now()});closeSheet();toast("已更新")};
   const ep=$("#epull");if(ep)ep.onclick=async()=>{const by=lastBy;if(!by)return needWho();remember(by);await doPull([l],by);closeSheet()};
   $("#eagain").onclick=()=>(closeSheet(),addSheet({cat:l.cat,code:l.code,name:l.name,store:l.store,price:l.price,disc:l.disc}));
@@ -844,17 +845,17 @@ let msgDraft={};
 const mq=l=>msgDraft[l.id]!=null&&msgDraft[l.id]!==""?Math.max(0,parseInt(msgDraft[l.id],10)||0):l.qty;
 function reportLots(){return lots.filter(l=>live(l)&&(!msgStore||l.store===msgStore)&&(!msgCat||l.cat===msgCat)&&bkt(l,sel)>=1&&bkt(l,sel)<=msgRange&&(!msgDiscOnly||l.disc)).sort((x,y)=>x.cat<y.cat?1:x.cat>y.cat?-1:(x.store||"").localeCompare(y.store||"")||(x.exp<y.exp?-1:1))}
 function buildReport(){
-  let out=`${mdS(sel)}`;
+  let out=`${pad(sel.getMonth()+1)}/${pad(sel.getDate())}`;
   const pick=reportLots().filter(l=>mq(l)>0);
   if(!pick.length)return out+"\n\n（沒有符合的品項）";
   for(const cat of ["08","07"])for(const st of [...STORES,""]){
     const a=pick.filter(l=>l.cat===cat&&(l.store||"")===st).sort((x,y)=>x.exp<y.exp?-1:1);if(!a.length)continue;
     out+=`\n\n${st||"店別未填"} ${CATT[cat]}`;
-    const discs=[...new Set(a.map(l=>l.disc||""))].sort((x,y)=>x===""?1:y===""?-1:0);
+    const discs=[...new Set(a.map(l=>l.disc||""))].sort((x,y)=>x===""?1:y===""?-1:DISCS.indexOf(y)-DISCS.indexOf(x));
     discs.forEach((d,gi)=>{
-      const g=a.filter(l=>(l.disc||"")===d);if(d)out+=`\n\n⬇️${d}`;const sp=i=>(i>0||(gi>0&&!d))?"\n":"";
-      if(cat==="08"){const names=[...new Set(g.map(l=>l.name))];names.forEach((n,i)=>{const ls=g.filter(l=>l.name===n);out+=sp(i)+`\n${n}`+ls.map(l=>`\n${l.price?"$"+l.price+" ":""}${fx(l)}*${mq(l)}`).join("")})}
-      else g.forEach((l,i)=>{out+=sp(i)+`\n${l.name}\n${l.price?"$"+l.price:""}*${mq(l)}\n${fx(l)}`});
+      const g=a.filter(l=>(l.disc||"")===d);if(d)out+=`\n\n👇${d}`;const sp=i=>(i>0||(gi>0&&!d))?"\n":"";
+      if(cat==="08"){const names=[...new Set(g.map(l=>l.name))];names.forEach((n,i)=>{const ls=g.filter(l=>l.name===n);out+=sp(i)+`\n${n}`+ls.map(l=>`\n${l.price?"$"+l.price+" ":""}${fx(l)}*${mq(l)}${l.note?" （"+l.note+"）":""}`).join("")})}
+      else g.forEach((l,i)=>{out+=sp(i)+`\n${l.name}\n${l.price?"$"+l.price:""}*${mq(l)}${l.note?" （"+l.note+"）":""}\n${fx(l)}`});
     });
   }
   return out;
