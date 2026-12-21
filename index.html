@@ -367,6 +367,15 @@ header{position:sticky;top:0;z-index:10;background:var(--ground);padding-top:8px
 .mgrid button{border:1px solid var(--edge);background:var(--surface);padding:14px 8px;text-align:left;font-weight:900;font-size:15px}
 .mgrid small{display:block;font-size:11.5px;color:var(--faint);font-weight:700;margin-top:3px}
 #mca button{height:50px;font-size:16px;font-weight:900}
+.drt{width:100%;border-collapse:collapse;font-size:13px}
+.drt th,.drt td{border:1px solid var(--edge);padding:7px 8px;text-align:center}
+.drt th{background:var(--inkSoft);color:var(--sub);font-weight:700}
+.drt td:first-child{text-align:left}
+.dout{margin:10px 0 12px;padding:12px;border:1px solid var(--edge);background:var(--ground);color:var(--sub);font-size:13.5px}
+.dout.on{display:flex;flex-direction:column;gap:3px}
+.dout b{font-size:20px;font-weight:800}
+.dout span{color:var(--sub);font-size:12.5px}
+.mgrid [data-disc] small{display:block}
 </style>
 </head>
 <body>
@@ -917,8 +926,50 @@ function msgSheet(force){
   };
 }
 $("#tMsg").onclick=()=>msgSheet(false);
+
+/* ---------- 07 大類屆期折扣控管（昇字第116502號・2027/1/1–2027/12/31） ---------- */
+const DRULE=[
+ {k:"godiva",t:"Godiva 全系列",pull:[0,15],d50:[0,30],d75:null},
+ {k:"m7",    t:"效期 7 個月（含）內",pull:[0,15],d50:[0,30],d75:null},
+ {k:"m8",    t:"效期 8 個月（含）以上",pull:[0,30],d50:[31,60],d75:[61,90]}
+];
+const inR=(n,r)=>!!r&&n>=r[0]&&n<=r[1];
+function discOf(k,days){
+ const r=DRULE.find(x=>x.k===k);if(!r)return null;
+ if(days<0)return{s:"已過期",c:"#ff4d7d",n:"立即下架"};
+ if(inR(days,r.pull))return{s:"下架／轉試吃",c:"#ff4d7d",n:"剩 "+r.pull[0]+"–"+r.pull[1]+" 天"};
+ if(inR(days,r.d50))return{s:"5 折",c:"#ffc53d",n:r.k==="m8"?"剩 31–60 天":"剩 30 天以下"};
+ if(inR(days,r.d75))return{s:"75 折",c:"#49e3a3",n:"剩 61–90 天"};
+ return{s:"不用打折",c:"#8b94a1",n:"還沒進入控管區間"};
+}
+function discPanel(){
+ const rows=DRULE.map(r=>`<tr><td>${r.t}</td><td>${r.pull[0]}–${r.pull[1]} 天</td><td>${r.k==="m8"?"31–60 天":"30 天以下"}</td><td>${r.d75?"61–90 天":"—"}</td></tr>`).join("");
+ openPanel("disc",`<h4>07 大類屆期折扣控管<button class="x" aria-label="關閉">×</button></h4>
+ <p class="hint" style="margin:0 0 10px">昇字第 116502 號・執行期間 <b>2027/1/1–2027/12/31</b>・適用 07 大類全品項（維持原辦法）。依每一商品的有效日期，算剩餘天數後照下表執行。</p>
+ <table class="drt"><thead><tr><th>效期</th><th>下架／轉試吃</th><th>5 折</th><th>75 折</th></tr></thead><tbody>${rows}</tbody></table>
+ <p class="hint" style="margin:8px 0 14px">屆期促銷可累積 iRich 點數。</p>
+ <div class="tier" style="margin-top:0">快速查：這批要打幾折？</div>
+ <div class="ein" style="gap:6px;flex-wrap:wrap">
+  <select id="dk" style="height:44px;background:var(--ground);border:1px solid var(--edge);padding:0 10px;font-size:15px;flex:1 1 150px">
+   ${DRULE.map(r=>`<option value="${r.k}">${r.t}</option>`).join("")}
+  </select>
+  <input id="dd" type="date" style="height:44px;background:var(--ground);border:1px solid var(--edge);padding:0 10px;font-size:15px;flex:1 1 150px">
+ </div>
+ <div id="dout" class="dout">選效期類別＋有效日期</div>
+ <p class="hint">Godiva 不管幾個月都走第一列。其他商品看它的<b>總效期長度</b>（不是剩幾天）決定走第二列還是第三列。</p>`,true);
+ const calc=()=>{
+  const v=$("#dd").value, o=$("#dout");
+  if(!v){o.className="dout";o.textContent="選效期類別＋有效日期";return}
+  const d=diff(new Date(new Date().getFullYear(),new Date().getMonth(),new Date().getDate()),pd(v));
+  const r=discOf($("#dk").value,d);
+  o.className="dout on";
+  o.innerHTML=`<b style="color:${r.c}">${r.s}</b><span>剩 ${d} 天　·　${r.n}</span>`;
+ };
+ $("#dk").onchange=calc;$("#dd").onchange=calc;$("#dd").oninput=calc;
+}
 function morePanel(){if(!openPanel("more",`<h4>更多功能<button class="x" aria-label="關閉">×</button></h4>
-  <div class="mgrid"><button data-go="tApply">條碼申請<small>到期前3/2/1個月</small></button><button data-go="tPull">下架<small>到下架日的批次</small></button><button data-go="tLog">紀錄<small>誰做了什麼</small></button><button data-go="tExp">匯出<small>Excel、備份</small></button></div>`))return;
+  <div class="mgrid"><button data-go="tApply">條碼申請<small>到期前3/2/1個月</small></button><button data-go="tPull">下架<small>到下架日的批次</small></button><button data-go="tLog">紀錄<small>誰做了什麼</small></button><button data-go="tExp">匯出<small>Excel、備份</small></button><button data-disc="1">折扣對照<small>07 大類屆期折扣控管</small></button></div>`))return;
+  const db=$("#panel").querySelector("[data-disc]");if(db)db.onclick=discPanel;
   $("#panel").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>document.getElementById(b.dataset.go).click())}
 $("#tMore").onclick=morePanel;
 const loadImg=src=>new Promise(res=>{if(!src)return res(null);const i=new Image();if(!src.startsWith("data:"))i.crossOrigin="anonymous";i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;setTimeout(()=>res(null),8000)});
