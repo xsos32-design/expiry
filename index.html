@@ -501,7 +501,13 @@ else setSync("","本機模式（尚未接雲端）");
 /* ---------- rules ---------- */
 const pkey=l=>l.cat+"_"+(l.code||[...l.name].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36));
 const imgOf=l=>photos[pkey(l)]||(l.code&&CATMAP[l.code]&&CATMAP[l.code].img)||"";
-function pullDays(l){if(l.cat!=="07")return null;return /godiva|風月堂/i.test((l.brand||"")+l.name)?30:40}
+/* 07 大類照昇字第116502號：Godiva／總效期 7 個月內＝剩 15 天下架、30 天內 5 折；8 個月以上＝剩 30 天下架、31–60 天 5 折、61–90 天 75 折 */
+const isShort=l=>l.sl==="7"||(l.sl!=="8"&&lots.some(x=>x.sl==="7"&&pkey(x)===pkey(l)));
+const ruleKey=l=>l.cat!=="07"?null:/godiva/i.test((l.brand||"")+l.name)?"godiva":isShort(l)?"m7":"m8";
+function pullDays(l){const k=ruleKey(l);return k?(k==="m8"?30:15):null}
+function ruleDisc(l,base=today){const k=ruleKey(l);if(!k)return"";const n=diff(base,pd(l.exp));if(k==="m8")return n>=31&&n<=60?"5折":n>=61&&n<=90?"75折":"";return n>=16&&n<=30?"5折":""}
+/* 回報用折扣：規定折扣和手動折扣取折比較多的那個 */
+const effDisc=l=>{const a=ruleDisc(l),b=l.disc||"";return DISCS.indexOf(a)>DISCS.indexOf(b)?a:b};
 function pullDate(l){const n=pullDays(l);return n?addD(pd(l.exp),-n):null}
 function duePull(l){const p=pullDate(l);return pd(l.exp)<=today||(p&&today>=p)}
 function bkt(l,base){const e=pd(l.exp);if(e<base)return 0;if(e<addM(base,1))return 1;if(e<addM(base,2))return 2;if(e<addM(base,3))return 3;return 4}
@@ -553,7 +559,7 @@ function rowHTML(l){
   const cnt=counting?`<div class="cnt"><input type="number" inputmode="numeric" min="0" data-c="${l.id}" value="${draft[l.id]??l.qty}" class="${draft[l.id]!=null&&draft[l.id]!=l.qty?"chg":""}" aria-label="實點數量"><span>帳上 ${l.qty}</span></div>`:"";
   const flag=pdt&&sel>=pdt?pull:(apt||pull);
   const qa=counting?"":`<div class="qa"><button class="qs" data-qs="${l.id}" aria-label="賣出一個，數量減一">−1</button>${ap?`<button class="qap${ap.late?" late":""}" data-qap="${l.id}">條碼✓</button>`:""}${duePull(l)?`<button class="qp" data-qp="${l.id}">下架</button>`:""}</div>`;
-  return `<div class="row">${im?`<button class="th zb" data-z="${l.id}" aria-label="放大看${esc(l.name)}"><img src="${im}" alt="" loading="lazy"></button>`:`<div class="th">無圖</div>`}<div style="min-width:0"><button class="nm" data-o="${l.id}">${esc(l.name)}</button><div class="meta"><span class="ex">${fx(l)}</span><span>× <span class="q">${l.qty}</span></span></div><div class="chips">${stTag(l)}<span class="dl u${b}">${dtxt}</span>${l.disc?`<span class="dc">⬇${l.disc}</span>`:""}${l.note?`<span class="dc">📝${esc(l.note)}</span>`:""}${flag}</div>${cnt}${qa}</div></div>`;
+  return `<div class="row">${im?`<button class="th zb" data-z="${l.id}" aria-label="放大看${esc(l.name)}"><img src="${im}" alt="" loading="lazy"></button>`:`<div class="th">無圖</div>`}<div style="min-width:0"><button class="nm" data-o="${l.id}">${esc(l.name)}</button><div class="meta"><span class="ex">${fx(l)}</span><span>× <span class="q">${l.qty}</span></span></div><div class="chips">${stTag(l)}<span class="dl u${b}">${dtxt}</span>${effDisc(l)?`<span class="dc">⬇${effDisc(l)}</span>`:""}${l.note?`<span class="dc">📝${esc(l.note)}</span>`:""}${flag}</div>${cnt}${qa}</div></div>`;
 }
 function colHTML(list){
   if(!list.length)return `<div class="empty">${q?"找不到符合的品項":mode==="near"?"這段期間沒有要到期的":"還沒有登錄"}</div>`;
@@ -732,6 +738,7 @@ function openLot(id){
   <div class="f"><label>有效${l.cat==="08"?"年月":"日期"}（打錯可直接改）</label><input id="ee" inputmode="numeric" autocomplete="off" value="${fx(l)}"><small class="ev" id="eev"></small></div>
   <div class="f2"><div class="f"><label>數量</label><input id="eq" type="number" inputmode="numeric" min="0" value="${l.qty}"></div><div class="f"><label>售價</label><input id="ep" type="number" inputmode="numeric" min="0" value="${l.price||""}"></div></div>
   <div class="f2"><div class="f"><label>屆期折扣</label><select id="ed">${discOpts(l.disc)}</select></div><div class="f"><label>操作人</label><div class="bylbox bylv">${esc(lastBy)||"未選"}</div></div></div>
+  ${l.cat==="07"&&ruleKey(l)!=="godiva"?`<div class="f"><label>商品總效期（決定下架日和折扣）</label><select id="esl"><option value="8" ${isShort(l)?"":"selected"}>8 個月以上：剩 90 天 75 折、60 天 5 折、30 天下架</option><option value="7" ${isShort(l)?"selected":""}>7 個月以內：剩 30 天 5 折、15 天下架</option></select></div>`:""}
   <div class="f"><label>備註（會附在回報訊息）</label><input id="enote" autocomplete="off" maxlength="40" value="${esc(l.note||"")}" placeholder="例：手動5折，附memo"></div>
   <button class="go" id="esave">存修改</button>
   ${live(l)?`<button class="ghost" id="epull" style="border-color:var(--gold);color:var(--gold)">確認下架這批</button>`:""}
@@ -742,9 +749,9 @@ function openLot(id){
   $("#ee").oninput=()=>{const e=parseExp($("#ee").value,l.cat),o=$("#eev");o.textContent=e?(e===l.exp?"":"→ 改成 "+fx({...l,exp:e})+"（條碼申請紀錄會重算）"):"看不懂這個效期";o.className="ev "+(e?"ok":"bad")};
   const bi=$("#bigimg");if(bi)bi.onclick=()=>zoom(im,l.name,fx(l)+"　× "+l.qty);
   $("#eph").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await putPhoto(pkey(l),await shrink(f));toast("照片已更新");closeSheet()}catch(err){toast("照片沒存成功")}};
-  $("#esave").onclick=async()=>{const q2=parseInt($("#eq").value,10),by=lastBy,price=parseInt($("#ep").value,10)||"",disc=$("#ed").value,store=segVal("est"),ex=parseExp($("#ee").value,l.cat),nm=$("#en")?$("#en").value.trim():l.name,note=$("#enote").value.trim();if(!nm)return toast("品名不能空白");if(!ex)return toast("效期看不懂");if(!(q2>=0))return toast("數量不對");if(!by)return needWho();remember(by);
-    if(q2===l.qty&&price===(l.price||"")&&disc===(l.disc||"")&&store===(l.store||"")&&ex===l.exp&&nm===l.name&&note===(l.note||""))return closeSheet();
-    const nl={...l,qty:q2,price,disc,store,exp:ex,name:nm,note};if(nm!==l.name){const oi=photos[pkey(l)];if(oi&&!photos[pkey(nl)])try{await putPhoto(pkey(nl),oi)}catch(e){}}if(ex!==l.exp)delete nl.apply;await putLot(nl);const ch=[];if(note!==(l.note||""))ch.push("備註 "+(note||"清除"));if(nm!==l.name)ch.push("品名→"+nm);if(ex!==l.exp)ch.push("效期 "+fx(l)+"→"+fx(nl));if(q2!==l.qty)ch.push("數量");if(price!==(l.price||""))ch.push("售價 "+(price||"—"));if(disc!==(l.disc||""))ch.push("折扣 "+(disc||"無"));if(store!==(l.store||""))ch.push("店別 "+store);
+  $("#esave").onclick=async()=>{const slv=$("#esl")?$("#esl").value:"",slc=slv&&(slv==="7")!==isShort(l);const q2=parseInt($("#eq").value,10),by=lastBy,price=parseInt($("#ep").value,10)||"",disc=$("#ed").value,store=segVal("est"),ex=parseExp($("#ee").value,l.cat),nm=$("#en")?$("#en").value.trim():l.name,note=$("#enote").value.trim();if(!nm)return toast("品名不能空白");if(!ex)return toast("效期看不懂");if(!(q2>=0))return toast("數量不對");if(!by)return needWho();remember(by);
+    if(q2===l.qty&&price===(l.price||"")&&disc===(l.disc||"")&&store===(l.store||"")&&ex===l.exp&&nm===l.name&&note===(l.note||"")&&!slc)return closeSheet();
+    if(slc){for(const x of lots.filter(x=>x.id!==l.id&&pkey(x)===pkey(l)))await putLot({...x,sl:slv});l.sl=slv}const nl={...l,qty:q2,price,disc,store,exp:ex,name:nm,note};if(nm!==l.name){const oi=photos[pkey(l)];if(oi&&!photos[pkey(nl)])try{await putPhoto(pkey(nl),oi)}catch(e){}}if(ex!==l.exp)delete nl.apply;await putLot(nl);const ch=[];if(slc)ch.push("總效期→"+(slv==="7"?"7個月內":"8個月以上"));if(note!==(l.note||""))ch.push("備註 "+(note||"清除"));if(nm!==l.name)ch.push("品名→"+nm);if(ex!==l.exp)ch.push("效期 "+fx(l)+"→"+fx(nl));if(q2!==l.qty)ch.push("數量");if(price!==(l.price||""))ch.push("售價 "+(price||"—"));if(disc!==(l.disc||""))ch.push("折扣 "+(disc||"無"));if(store!==(l.store||""))ch.push("店別 "+store);
     await putLog({id:uid(),t:"修改",lot:l.id,cat:l.cat,name:l.name+"（"+ch.join("、")+"）",exp:l.exp,from:l.qty,to:q2,by,at:Date.now()});closeSheet();toast("已更新")};
   const ep=$("#epull");if(ep)ep.onclick=async()=>{const by=lastBy;if(!by)return needWho();remember(by);await doPull([l],by);closeSheet()};
   $("#eagain").onclick=()=>(closeSheet(),addSheet({cat:l.cat,code:l.code,name:l.name,store:l.store,price:l.price,disc:l.disc}));
@@ -837,7 +844,7 @@ async function doExport(k){
   const st=ymd(today).replace(/-/g,"");let name,data;
   if(k==="near"||k==="all"){
     const a=lots.filter(l=>live(l)&&inStore(l)&&(k==="all"||bkt(l,sel)<=3)).sort((x,y)=>(x.store||"").localeCompare(y.store||"")||x.cat.localeCompare(y.cat)||(x.exp<y.exp?-1:1));
-    data=csv([["店別","大類","品號","條碼","品名","品牌","有效日期","剩餘天數","區間","數量","售價","屆期折扣","應下架日","條碼申請(3/2/1個月)","登錄人","登錄日"],...a.map(l=>{const p=pullDate(l);return[l.store||"",l.cat==="07"?"07巧克力":"08菸類",l.no,l.code?"'"+l.code:"",l.name,l.brand,fx(l),diff(sel,pd(l.exp)),BN[bkt(l,sel)],l.qty,l.price,l.disc,p?ymd(p):"",[3,2,1].map(k=>l.apply&&l.apply[k]?l.apply[k].by:"—").join("/"),l.by,new Date(l.at).toLocaleDateString("zh-TW")]})]);
+    data=csv([["店別","大類","品號","條碼","品名","品牌","有效日期","剩餘天數","區間","數量","售價","屆期折扣","應下架日","條碼申請(3/2/1個月)","登錄人","登錄日"],...a.map(l=>{const p=pullDate(l);return[l.store||"",l.cat==="07"?"07巧克力":"08菸類",l.no,l.code?"'"+l.code:"",l.name,l.brand,fx(l),diff(sel,pd(l.exp)),BN[bkt(l,sel)],l.qty,l.price,effDisc(l),p?ymd(p):"",[3,2,1].map(k=>l.apply&&l.apply[k]?l.apply[k].by:"—").join("/"),l.by,new Date(l.at).toLocaleDateString("zh-TW")]})]);
     name=`營三部SA屆期表_${storeF||"全部店"}_${k==="near"?"三個月內":"全部"}_${st}.csv`;
   }else if(k==="log"){
     data=csv([["時間","動作","大類","品名","有效日期","原數量","新數量","人員"],...logs.slice().sort((x,y)=>y.at-x.at).map(g=>[new Date(g.at).toLocaleString("zh-TW"),g.t,g.cat||"",g.name,g.exp||"",g.from,g.to,g.by])]);
@@ -852,7 +859,7 @@ let msgType="report",msgRange=3,msgStore="",msgCat="",msgDiscOnly=false;
 const CATT={"08":"香煙好好抽🚬","07":"巧克力🍫好好吃"};
 let msgDraft={};
 const mq=l=>msgDraft[l.id]!=null&&msgDraft[l.id]!==""?Math.max(0,parseInt(msgDraft[l.id],10)||0):l.qty;
-function reportLots(){return lots.filter(l=>live(l)&&(!msgStore||l.store===msgStore)&&(!msgCat||l.cat===msgCat)&&bkt(l,sel)>=1&&bkt(l,sel)<=msgRange&&(!msgDiscOnly||l.disc)).sort((x,y)=>x.cat<y.cat?1:x.cat>y.cat?-1:(x.store||"").localeCompare(y.store||"")||(x.exp<y.exp?-1:1))}
+function reportLots(){return lots.filter(l=>live(l)&&(!msgStore||l.store===msgStore)&&(!msgCat||l.cat===msgCat)&&bkt(l,sel)>=1&&bkt(l,sel)<=msgRange&&(!msgDiscOnly||effDisc(l))).sort((x,y)=>x.cat<y.cat?1:x.cat>y.cat?-1:(x.store||"").localeCompare(y.store||"")||(x.exp<y.exp?-1:1))}
 function buildReport(){
   let out=`${pad(sel.getMonth()+1)}/${pad(sel.getDate())}`;
   const pick=reportLots().filter(l=>mq(l)>0);
@@ -860,9 +867,9 @@ function buildReport(){
   for(const cat of ["08","07"])for(const st of [...STORES,""]){
     const a=pick.filter(l=>l.cat===cat&&(l.store||"")===st).sort((x,y)=>x.exp<y.exp?-1:1);if(!a.length)continue;
     out+=`\n\n${st||"店別未填"} ${CATT[cat]}`;
-    const discs=[...new Set(a.map(l=>l.disc||""))].sort((x,y)=>x===""?1:y===""?-1:DISCS.indexOf(y)-DISCS.indexOf(x));
+    const discs=[...new Set(a.map(l=>effDisc(l)))].sort((x,y)=>x===""?1:y===""?-1:DISCS.indexOf(y)-DISCS.indexOf(x));
     discs.forEach((d,gi)=>{
-      const g=a.filter(l=>(l.disc||"")===d);if(d)out+=`\n\n👇${d}`;const sp=i=>(i>0||(gi>0&&!d))?"\n":"";
+      const g=a.filter(l=>effDisc(l)===d);if(d)out+=`\n\n👇${d}`;const sp=i=>(i>0||(gi>0&&!d))?"\n":"";
       if(cat==="08"){const names=[...new Set(g.map(l=>l.name))];names.forEach((n,i)=>{const ls=g.filter(l=>l.name===n);out+=sp(i)+`\n${n}`+ls.map(l=>`\n${l.price?"$"+l.price+" ":""}${fx(l)}*${mq(l)}${l.note?" （"+l.note+"）":""}`).join("")})}
       else g.forEach((l,i)=>{out+=sp(i)+`\n${l.name}\n${l.price?"$"+l.price:""}*${mq(l)}${l.note?" （"+l.note+"）":""}\n${fx(l)}`});
     });
@@ -900,7 +907,7 @@ function msgSheet(force){
   <p class="hint" id="mimgh" style="margin-top:6px"></p>`,force,force))return;
   $("#mimg").onclick=async()=>{const pend=msgType==="report"?changed().length:0;const b=$("#mimg");b.disabled=true;b.textContent="圖片產生中…";try{await shareImg(msgType==="report")}catch(e){toast("圖片沒做成功："+(e.message||e))}b.disabled=false;b.textContent="🖼 產生含縮圖的圖片（可分享到 LINE）";if(pend)setTimeout(()=>toast(`提醒：還有 ${pend} 批數量沒存，按「存數量並複製」才會扣帳上數量`),2200)};
   const changed=()=>reportLots().filter(l=>mq(l)!==l.qty);
-  const list=()=>{const a=reportLots();$("#mlist").innerHTML=a.length?a.map(l=>{const v=mq(l),d=v-l.qty;return `<div class="mrow"><span class="mn"><b>${l.store||"?"} ${l.cat==="07"?"🍫":"🚬"} ${esc(l.name)}</b><small>${fx(l)}${l.disc?"　⬇"+l.disc:""}　帳上 ${l.qty}${d?`<em class="${d<0?"m":"p"}">${d>0?"+":""}${d}</em>`:""}</small></span><span class="step"><button data-dq="${l.id}" data-v="-1" aria-label="減一">−</button><input data-iq="${l.id}" type="number" inputmode="numeric" min="0" value="${v}" class="${d?"chg":""}" aria-label="今日數量"><button data-dq="${l.id}" data-v="1" aria-label="加一">＋</button></span></div>`}).join(""):`<p class="hint">沒有符合的品項</p>`};
+  const list=()=>{const a=reportLots();$("#mlist").innerHTML=a.length?a.map(l=>{const v=mq(l),d=v-l.qty;return `<div class="mrow"><span class="mn"><b>${l.store||"?"} ${l.cat==="07"?"🍫":"🚬"} ${esc(l.name)}</b><small>${fx(l)}${effDisc(l)?"　⬇"+effDisc(l):""}　帳上 ${l.qty}${d?`<em class="${d<0?"m":"p"}">${d>0?"+":""}${d}</em>`:""}</small></span><span class="step"><button data-dq="${l.id}" data-v="-1" aria-label="減一">−</button><input data-iq="${l.id}" type="number" inputmode="numeric" min="0" value="${v}" class="${d?"chg":""}" aria-label="今日數量"><button data-dq="${l.id}" data-v="1" aria-label="加一">＋</button></span></div>`}).join(""):`<p class="hint">沒有符合的品項</p>`};
   const fill=()=>{const rep=msgType==="report";$("#mopt").style.display=rep?"":"none";$("#mopt2").style.display=rep?"":"none";$("#mimgh").style.display="none";$("#mbyf").style.display=rep?"":"none";$("#mt").value=rep?buildReport():buildApplyMsg();
     const n=rep?changed().length:0;$("#mchg").textContent=n?`已改 ${n} 批`:"";$("#mc").textContent=rep?`複製${msgCat==="07"?"🍫 巧克力":"🚬 香煙"}回報`+(n?`（並扣 ${n} 批數量）`:""):"複製訊息";
     $("#mhint").textContent=rep?"內容可以先改再複製。":"列出本週要申請與已逾期未申請的批次。"};
@@ -975,7 +982,7 @@ $("#tMore").onclick=morePanel;
 const loadImg=src=>new Promise(res=>{if(!src)return res(null);const i=new Image();if(!src.startsWith("data:"))i.crossOrigin="anonymous";i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;setTimeout(()=>res(null),8000)});
 async function shareImg(rep){
   let items;
-  if(rep)items=reportLots().filter(l=>mq(l)>0).map(l=>({l,q:mq(l),sub:l.disc?"⬇"+l.disc:""}));
+  if(rep)items=reportLots().filter(l=>mq(l)>0).map(l=>({l,q:mq(l),sub:effDisc(l)?"⬇"+effDisc(l):""}));
   else items=lots.filter(l=>needApply(l)&&(!msgStore||l.store===msgStore)&&(!msgCat||l.cat===msgCat)).sort((x,y)=>x.cat<y.cat?-1:x.cat>y.cat?1:needApply(y).k-needApply(x).k||(x.exp<y.exp?-1:1)).map(l=>{const n=needApply(l);return {l,q:l.qty,sub:`${n.k}個月　${n.late?"已逾期":mdS(n.enter)+"前申請"}`}});
   if(!items.length)return toast("沒有品項可以做圖");
   const secs=[];items.forEach(it=>{const key=it.l.cat+"|"+(it.l.store||"");let s=secs.find(x=>x.key===key);if(!s)secs.push(s={key,cat:it.l.cat,store:it.l.store||"店別未填",a:[]});s.a.push(it)});
@@ -1040,7 +1047,7 @@ const GUIDE=[
   ["清單分 🍫巧克力、🚬香煙 兩區",`每區再分 3／2／1 個月。每區右邊 ${K("複製申請訊息")} 只複製那一類，貼給負責的人。每列按「已申請」一鍵完成。`,0,"g10"],
   ["批次處理：勾選後按「確認已申請」","記在右上角操作人名下。按錯了底部 6 秒內可「復原」，或在下方「最近已申請」按兩次復原。",1,"g11"],
   ["（更快）清單上直接按「條碼✓」","一批一批處理時用這個，按完 6 秒內底部可以「復原」。",0,"g12"]]},
- {t:"下架",s:"巧克力距效期 40 天下架（GODIVA、神戶風月堂 30 天）",f:[
+ {t:"下架",s:"巧克力剩 30 天下架（Godiva、總效期 7 個月內的剩 15 天）",f:[
   ["點紅色待辦「批該下架」",`或按 ${K("更多")} → ${K("下架")}，可以切「全部品項」手動下架。`,0,"g02"],
   ["每列按「下架」，或勾選後按「確認下架」","每列的「下架」要按兩次才會下架。下架錯了在下方「最近下架」按兩次復原。",1,"g13"],
   ["（更快）清單上紅色「下架」",`按一下變「確認下架」，再按一次才會下架，防止誤按。`,0,"g14"]]},
