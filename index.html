@@ -524,15 +524,16 @@ function duePull(l){const p=pullDate(l);return pd(l.exp)<=today||(p&&today>=p)}
 function bkt(l,base){const e=pd(l.exp);if(e<base)return 0;if(e<addM(base,1))return 1;if(e<addM(base,2))return 2;if(e<addM(base,3))return 3;return 4}
 const BN=["已過期","一個月內到期","一到兩個月到期","兩到三個月到期","三個月以後"];
 const inStore=l=>!storeF||l.store===storeF;
-/* 屆期條碼：到期前 3／2／1 個月各申請一次，進入前一週開始提醒 */
+/* 屆期條碼：到期前 3／2／1 個月各申請一次，進入前一週開始提醒；Godiva、Lindt 沒有 75 折，只申請 1 個月那次（Wei 2026-12-30） */
+const apKs=l=>ruleKey(l)==="godiva"?[1]:[1,2,3];
 const enterDate=(l,k)=>addM(pd(l.exp),-k);
 function applyNow(l,base=today){
   if(!live(l)||pd(l.exp)<=base)return null;
-  for(const k of [1,2,3]){const e=enterDate(l,k);if(base>=addD(e,-7)){const done=l.apply&&l.apply[k];return{k,enter:e,late:base>=e,done}}}
+  for(const k of apKs(l)){const e=enterDate(l,k);if(base>=addD(e,-7)){const done=l.apply&&l.apply[k];return{k,enter:e,late:base>=e,done}}}
   return null;
 }
 const needApply=l=>{const a=applyNow(l);return a&&!a.done?a:null};
-function nextApply(l){if(!live(l))return null;for(const k of [3,2,1]){const e=enterDate(l,k);if(addD(e,-7)>today&&!(l.apply&&l.apply[k]))return{k,enter:e,start:addD(e,-7)}}return null}
+function nextApply(l){if(!live(l))return null;for(const k of apKs(l).reverse()){const e=enterDate(l,k);if(addD(e,-7)>today&&!(l.apply&&l.apply[k]))return{k,enter:e,start:addD(e,-7)}}return null}
 
 /* ---------- calendar ---------- */
 function renderCal(){
@@ -541,7 +542,7 @@ function renderCal(){
   $("#ctg").textContent=calOpen?"▲ 收成一週":"▼ 展開整月";
   const first=new Date(y,m,1),start=calOpen?addD(first,-first.getDay()):wk;
   const byDay={},bump=(k,t)=>{(byDay[k]=byDay[k]||{c:0,s:0,a:0})[t]++};
-  lots.forEach(l=>{if(!live(l)||!inStore(l))return;bump(l.exp,l.cat==="07"?"c":"s");for(const k of [1,2,3]){if(!(l.apply&&l.apply[k])){const e=enterDate(l,k);if(e<pd(l.exp))bump(ymd(e),"a")}}});
+  lots.forEach(l=>{if(!live(l)||!inStore(l))return;bump(l.exp,l.cat==="07"?"c":"s");for(const k of apKs(l)){if(!(l.apply&&l.apply[k])){const e=enterDate(l,k);if(e<pd(l.exp))bump(ymd(e),"a")}}});
   let h=W.split("").map(w=>`<div class="wk">${w}</div>`).join("");
   for(let i=0;i<(calOpen?42:7);i++){
     const d=addD(start,i),k=ymd(d),b=byDay[k];
@@ -694,7 +695,7 @@ function addSheet(pre){
     box.innerHTML=list.map(p=>`<button data-k="${p.k}" data-n="${esc(p.n)}">${p.img?`<img src="${p.img}" alt="" loading="lazy">`:`<span class="ph"></span>`}<span>${esc(p.n)}<br><small>${esc(p.s)}</small></span></button>`).join("");box.classList.add("on")};
   const showPicked=()=>{$("#chosen").innerHTML=picked?`<div class="chosen">${picked.img?`<img src="${picked.img}" alt="" id="chimg" style="cursor:zoom-in">`:""}<div><b>${esc(picked.n)}</b><br><small style="color:var(--faint)">${esc(picked.b)}　${picked.no}　${picked.code}${picked.p?"　$"+picked.p:""}</small></div></div>`:"";$("#phf").style.display=cat==="08"||(!picked&&$("#aname").value.trim())?"block":"none";const ci=$("#chimg");if(ci)ci.onclick=()=>zoom(picked.img,picked.n,picked.b+"　"+picked.no);hint()};
   const expVal=()=>parseExp($("#aexpt").value,cat);
-  const hint=()=>{const e=expVal();if(!e){$("#ahint").textContent="";return}const l={cat,exp:e,name:picked?picked.n:$("#aname").value,brand:picked?picked.b:"",qty:1};const p=pullDate(l);const a=[3,2,1].map(k=>{const d=enterDate(l,k);return `${k}個月 ${mdS(addD(d,-7))}～${mdS(d)}`}).join("、");$("#ahint").textContent=(p?`下架日 ${p.getFullYear()}/${p.getMonth()+1}/${p.getDate()}。`:"")+`屆期條碼申請：${a}。`};
+  const hint=()=>{const e=expVal();if(!e){$("#ahint").textContent="";return}const l={cat,exp:e,name:picked?picked.n:$("#aname").value,brand:picked?picked.b:"",qty:1};const p=pullDate(l);const a=apKs(l).reverse().map(k=>{const d=enterDate(l,k);return `${k}個月 ${mdS(addD(d,-7))}～${mdS(d)}`}).join("、");$("#ahint").textContent=(p?`下架日 ${p.getFullYear()}/${p.getMonth()+1}/${p.getDate()}。`:"")+`屆期條碼申請：${a}。`};
   document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>setCat(b.dataset.cat));
   let comp=false;const onName=()=>{picked=null;showPicked();pick()};$("#aname").addEventListener("compositionstart",()=>comp=true);$("#aname").addEventListener("compositionend",()=>{comp=false;onName()});$("#aname").oninput=e=>{if(comp||e.isComposing)return;onName()};$("#aname").onfocus=pick;
   $("#aname").onblur=()=>setTimeout(()=>{const p=$("#pick");if(p)p.classList.remove("on")},180);
@@ -812,7 +813,7 @@ function applyPanel(force,noScroll){
   const nSel=Object.keys(apSel).length;
   const groups=[];["07","08"].forEach(c=>{const ca=a.filter(l=>l.cat===c);[3,2,1].forEach(k=>{const g=ca.filter(l=>needApply(l).k===k);if(g.length)groups.push([k,g,c,ca.length])})});
   const h=`<h4>屆期條碼申請<button class="x" aria-label="關閉">×</button></h4>
-  <p class="hint" style="margin:-4px 0 10px">到期前 3、2、1 個月各申請一次，進入前一週要申請好。</p>
+  <p class="hint" style="margin:-4px 0 10px">到期前 3、2、1 個月各申請一次，進入前一週要申請好。Godiva、Lindt 只申請 1 個月那次。</p>
   ${a.length?`<label class="pall"><input type="checkbox" id="pa" ${nSel&&nSel===a.length?"checked":""}>全選（${a.length} 批）</label>${groups.map(([k,g,c,cn],i)=>(i===0||groups[i-1][2]!==c?`<div class="cath">${c==="07"?"🍫 巧克力":"🚬 香煙"}<span>${cn} 批</span><button class="rgo" data-amsg="${c}">複製申請訊息</button></div>`:"")+`<div class="tier">${c==="07"?"巧克力":"香煙"}・進入 ${k} 個月　${g.length} 批</div>`+checkRows(g,apSel,l=>{const n=needApply(l);return n.late?`<br><span class="ap late">已進入 ${k} 個月，未申請</span>`:`<br><span class="ap">${mdS(n.enter)}（${W[n.enter.getDay()]}）前申請</span>`},l=>`<button class="rgo qap" data-qap="${l.id}">已申請</button>`)).join("")}
   <p class="byl">操作人：<b class="bylv">${esc(lastBy)||"未選"}</b><small>右上角可換人</small></p>
   <button class="go" id="ago">${nSel?`確認已申請 ${nSel} 批`:"先勾選批次"}</button>`:`<p class="hint" style="padding:6px 0">這週沒有要申請的。</p>`}
@@ -1053,7 +1054,7 @@ const GUIDE=[
   ["效期直接打數字",`巧克力打 ${K("271231")} 或包裝上的 ${K("31.12.2027")}；菸打 ${K("2611")}。下面綠字會顯示換算後的日期和剩幾天，確認沒錯再往下。`,0,"g06"],
   ["打數量，按「存入，登下一批」","數量欄按 Enter 也一樣。售價、折扣收在「選填」裡；店別、大類會記住上次選的。",0,"g07"],
   ["接著登下一批，全部登完按「存入並關閉」",`店別、效期會保留，下面列出這次登了哪些。同店同品項同效期已經有的，會問你要不要 ${K("合併")}。`,1,"g08"]]},
- {t:"屆期條碼申請",s:"到期前 3、2、1 個月各申請一次，進入前一週要申請好",f:[
+ {t:"屆期條碼申請",s:"到期前 3、2、1 個月各申請一次（Godiva、Lindt 只要 1 個月那次），進入前一週要申請好",f:[
   ["點金色待辦「批要申請屆期條碼」",`或按 ${K("更多")} → ${K("條碼申請")}。紅底「逾期」＝已經進入該月份還沒申請。`,0,"g09"],
   ["清單分 🍫巧克力、🚬香煙 兩區",`每區再分 3／2／1 個月。每區右邊 ${K("複製申請訊息")} 只複製那一類，貼給負責的人。每列按「已申請」一鍵完成。`,0,"g10"],
   ["批次處理：勾選後按「確認已申請」","記在右上角操作人名下。按錯了底部 6 秒內可「復原」，或在下方「最近已申請」按兩次復原。",1,"g11"],
