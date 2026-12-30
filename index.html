@@ -512,9 +512,9 @@ else setSync("","本機模式（尚未接雲端）");
 /* ---------- rules ---------- */
 const pkey=l=>l.cat+"_"+(l.code||[...l.name].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36));
 const imgOf=l=>photos[pkey(l)]||(l.code&&CATMAP[l.code]&&CATMAP[l.code].img)||(window.PIMG&&(PIMG[l.code]||PIMG[pkey(l)]))||"";
-/* 07 大類照昇字第116502號：Godiva／總效期 7 個月內＝剩 15 天下架、30 天內 5 折；8 個月以上＝剩 30 天下架、31–60 天 5 折、61–90 天 75 折 */
+/* 07 大類照昇字第116502號：Godiva、Lindt（Wei 2026-12-30 指定和 Godiva 相同）／總效期 7 個月內＝剩 15 天下架、30 天內 5 折；8 個月以上＝剩 30 天下架、31–60 天 5 折、61–90 天 75 折 */
 const isShort=l=>l.sl==="7"||(l.sl!=="8"&&lots.some(x=>x.sl==="7"&&pkey(x)===pkey(l)));
-const ruleKey=l=>l.cat!=="07"?null:/godiva/i.test((l.brand||"")+l.name)?"godiva":isShort(l)?"m7":"m8";
+const ruleKey=l=>l.cat!=="07"?null:/godiva|lindt|lindor|nuxor|瑞士蓮/i.test((l.brand||"")+l.name)?"godiva":isShort(l)?"m7":"m8";
 function pullDays(l){const k=ruleKey(l);return k?(k==="m8"?30:15):null}
 function ruleDisc(l,base=today){const k=ruleKey(l);if(!k)return"";const n=diff(base,pd(l.exp));if(k==="m8")return n>=31&&n<=60?"5折":n>=61&&n<=90?"75折":"";return n>=16&&n<=30?"5折":""}
 /* 回報用折扣：規定折扣和手動折扣取折比較多的那個 */
@@ -947,7 +947,7 @@ $("#tMsg").onclick=()=>msgSheet(false);
 
 /* ---------- 07 大類屆期折扣控管（昇字第116502號・2027/1/1–2027/12/31） ---------- */
 const DRULE=[
- {k:"godiva",t:"Godiva 全系列",pull:[0,15],d50:[0,30],d75:null},
+ {k:"godiva",t:"Godiva、Lindt 全系列",pull:[0,15],d50:[0,30],d75:null},
  {k:"m7",    t:"效期 7 個月（含）內",pull:[0,15],d50:[0,30],d75:null},
  {k:"m8",    t:"效期 8 個月（含）以上",pull:[0,30],d50:[31,60],d75:[61,90]}
 ];
@@ -974,7 +974,7 @@ function discPanel(){
   <input id="dd" type="date" style="height:44px;background:var(--ground);border:1px solid var(--edge);padding:0 10px;font-size:15px;flex:1 1 150px">
  </div>
  <div id="dout" class="dout">選效期類別＋有效日期</div>
- <p class="hint">Godiva 不管幾個月都走第一列。其他商品看它的<b>總效期長度</b>（不是剩幾天）決定走第二列還是第三列。</p>`,true);
+ <p class="hint">Godiva、Lindt（瑞士蓮）不管幾個月都走第一列。其他商品看它的<b>總效期長度</b>（不是剩幾天）決定走第二列還是第三列。</p>`,true);
  const calc=()=>{
   const v=$("#dd").value, o=$("#dout");
   if(!v){o.className="dout";o.textContent="選效期類別＋有效日期";return}
@@ -1058,7 +1058,7 @@ const GUIDE=[
   ["清單分 🍫巧克力、🚬香煙 兩區",`每區再分 3／2／1 個月。每區右邊 ${K("複製申請訊息")} 只複製那一類，貼給負責的人。每列按「已申請」一鍵完成。`,0,"g10"],
   ["批次處理：勾選後按「確認已申請」","記在右上角操作人名下。按錯了底部 6 秒內可「復原」，或在下方「最近已申請」按兩次復原。",1,"g11"],
   ["（更快）清單上直接按「條碼✓」","一批一批處理時用這個，按完 6 秒內底部可以「復原」。",0,"g12"]]},
- {t:"下架",s:"巧克力剩 30 天下架（Godiva、總效期 7 個月內的剩 15 天）",f:[
+ {t:"下架",s:"巧克力剩 30 天下架（Godiva、Lindt、總效期 7 個月內的剩 15 天）",f:[
   ["點紅色待辦「批該下架」",`或按 ${K("更多")} → ${K("下架")}，可以切「全部品項」手動下架。`,0,"g02"],
   ["每列按「下架」，或勾選後按「確認下架」","每列的「下架」要按兩次才會下架。下架錯了在下方「最近下架」按兩次復原。",1,"g13"],
   ["（更快）清單上紅色「下架」",`按一下變「確認下架」，再按一次才會下架，防止誤按。`,0,"g14"]]},
